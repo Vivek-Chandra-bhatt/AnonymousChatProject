@@ -2,15 +2,15 @@
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Anonymous Chat - College</title>
+  <title>Anonymous Chat</title>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="container">
     <header>
-      <div class="title">Anonymous Chat — College</div>
-      <div class="sub">No signup • Random name • Messages not stored permanently</div>
+      <div class="title">Anonymous Chat</div>
+      <div class="sub">No signup • Anonymous names • Admin controls</div>
     </header>
 
     <main>
@@ -25,23 +25,46 @@
 
       <aside class="right">
         <div class="panel">
-          <div class="panel-title">Online (anonymous)</div>
+          <div class="panel-title">Online (room)</div>
           <ul id="usersList" class="usersList"></ul>
         </div>
 
         <div class="panel">
-          <div class="panel-title">Controls</div>
+          <div class="panel-title">Actions</div>
           <div style="padding:8px">
-            <button id="clearBtn" class="small">Clear Local View</button>
-            <div style="margin-top:10px" class="note">Note: clearing only removes local messages; server keeps broadcasting while connected.</div>
+            <button id="createRoomBtn" class="small">Create Room</button>
+            <button id="joinRoomBtn" class="small">Join Room</button>
+            <button id="leaveRoomBtn" class="small">Leave Room</button>
+            <div style="height:8px"></div>
+            <button id="adminToggleBtn" class="small">Admin Login</button>
+            <div id="adminPanel" style="display:none; margin-top:10px;">
+              <input id="adminPass" placeholder="Admin password" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
+              <button id="adminLoginBtn" class="small">Login</button>
+              <div style="height:8px"></div>
+              <button id="viewReportsBtn" class="small">View Reports</button>
+              <div style="height:8px"></div>
+              <input id="kickIdInput" placeholder="User ID to kick" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
+              <button id="kickBtn" class="small">Kick</button>
+              <div style="height:8px"></div>
+              <input id="muteSeconds" placeholder="Mute seconds (eg.30)" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
+              <button id="muteBtn" class="small">Mute</button>
+              <div style="height:8px"></div>
+              <button id="broadcastBtn" class="small">Broadcast</button>
+              <div style="height:8px"></div>
+              <button id="clearGlobalBtn" class="small">Clear Global</button>
+            </div>
           </div>
         </div>
       </aside>
     </main>
 
     <footer>
-      <small>College Project • Demo • For privacy, do not share personal info in chat</small>
+      <small>For privacy, do not share PII in chat.</small>
     </footer>
+  </div>
+
+  <div id="reportsModal" style="display:none;">
+    <!-- minimal modal for admin reports (populated by JS) -->
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

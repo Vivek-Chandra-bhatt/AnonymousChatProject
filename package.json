@@ -1,12 +1,13 @@
 {
   "name": "anonymous-chat",
   "version": "1.0.0",
-  "description": "Anonymous Chat - College Project",
+  "description": "Anonymous Chat with rooms, reports, spam blocking and admin controls",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
+    "bad-words": "^3.0.4",
     "express": "^4.18.2",
     "socket.io": "^4.7.2"
   }
