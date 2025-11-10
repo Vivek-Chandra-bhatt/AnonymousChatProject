@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Anonymous Chat - College</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title">Anonymous Chat — College</div>
+      <div class="sub">No signup • Random name • Messages not stored permanently</div>
+    </header>
+
+    <main>
+      <section class="left">
+        <div id="chat" class="chat"></div>
+
+        <form id="msgForm" class="msgForm">
+          <input id="msgInput" autocomplete="off" placeholder="Type a message and press Enter" maxlength="500" />
+          <button type="submit">Send</button>
+        </form>
+      </section>
+
+      <aside class="right">
+        <div class="panel">
+          <div class="panel-title">Online (anonymous)</div>
+          <ul id="usersList" class="usersList"></ul>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Controls</div>
+          <div style="padding:8px">
+            <button id="clearBtn" class="small">Clear Local View</button>
+            <div style="margin-top:10px" class="note">Note: clearing only removes local messages; server keeps broadcasting while connected.</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      <small>College Project • Demo • For privacy, do not share personal info in chat</small>
+    </footer>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
