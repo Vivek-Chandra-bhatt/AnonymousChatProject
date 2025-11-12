@@ -1,4 +1,26 @@
-// server.js
+/**
+ * server.js
+ * Full-featured backend for Anonymous Chat
+ *
+ * Features:
+ *  - Express static server (serves /public)
+ *  - Socket.IO real-time messaging
+ *  - Rooms (10-digit codes), min/max users per room
+ *  - Username prompt each connection (server expects client to set it)
+ *  - No history sent on join (live-only experience)
+ *  - Profanity filtering (bad-words)
+ *  - Spam detection -> auto-mute
+ *  - Admin login (password) -> admin actions:
+ *      * kick by username
+ *      * mute/unmute by username
+ *      * broadcast (admin message) -> displayed specially
+ *      * clear global (signal clients to clear)
+ *  - Reporting: users can report by target username
+ *
+ * NOTE: This implementation uses in-memory storage (simple, ideal for student project).
+ * For production, replace with persistent DB + proper auth.
+ */
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -6,182 +28,254 @@ const Filter = require('bad-words');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+
+// Socket.IO server
+const io = new Server(server, {
+  // CORS default is fine for localhost; configure if deploying cross-origin
+});
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASS = process.env.ADMIN_PASS || 'Myanonymouschatbox43'; // change in production
+const ADMIN_PASS = process.env.ADMIN_PASS || "Myanonymouschatbox43"; // change in prod
 
+// Serve static frontend from ./public
 app.use(express.static('public'));
 
-// In-memory state
-const GLOBAL_MAX_HISTORY = 50;
-const ROOM_MAX_HISTORY = 50;
-let globalHistory = []; // {id, name, text, time}
-const rooms = {}; // roomCode -> { users: [socketId], messages: [], maxUsers }
-const users = {}; // socketId -> { name, isAdmin, mutedUntil (timestamp) }
-const reports = []; // { reportedId, byId, time, messageText }
-const spamMap = {}; // socketId -> [timestamps]
-
-// profanity filter
-const filter = new Filter();
+// ---------------------------
+// In-memory state (simple)
+// ---------------------------
+const users = {};      // socketId -> { username, room, mutedUntil, isAdmin }
+const rooms = {};      // roomCode -> { users: [socketId], maxUsers, messages: [] }  (messages optional; we won't send on join)
+const reports = [];    // [{ reportedUsername, bySocketId, time, note }]
+const spamMap = {};    // socketId -> [timestamps]
+const filter = new Filter(); // profanity filter
 
 // Helpers
 function now() { return Date.now(); }
+
+// Generate a 10-digit numeric room code
 function generateRoomCode() {
-  // 10-digit numeric code
   return (Math.floor(1000000000 + Math.random() * 9000000000)).toString();
 }
-function pushGlobal(msgObj) {
-  globalHistory.push(msgObj);
-  if (globalHistory.length > GLOBAL_MAX_HISTORY) globalHistory.shift();
-}
-function pushRoom(roomCode, msgObj) {
-  if (!rooms[roomCode]) return;
-  rooms[roomCode].messages.push(msgObj);
-  if (rooms[roomCode].messages.length > ROOM_MAX_HISTORY) rooms[roomCode].messages.shift();
+
+// Find socketId (and socket) by username (returns { id, socket } or null)
+function findSocketByUsername(username) {
+  for (const id of Object.keys(users)) {
+    if (users[id].username === username) {
+      const s = io.sockets.sockets.get(id);
+      return s ? { id, socket: s } : null;
+    }
+  }
+  return null;
 }
 
-// Socket.IO events
-io.on('connection', socket => {
-  // assign default user
-  users[socket.id] = { name: `User${Math.floor(100 + Math.random()*900)}`, isAdmin: false, mutedUntil: 0 };
-  // default room = global
+// Notify all admin sockets with a text string
+function notifyAdmins(text) {
+  io.sockets.sockets.forEach(s => {
+    const u = users[s.id];
+    if (u && u.isAdmin) {
+      s.emit('admin-notify', text);
+    }
+  });
+}
+
+// Return list of user objects (username + first6 id) in a room
+function getUsersInRoom(room) {
+  const out = [];
+  for (const [sockId, u] of Object.entries(users)) {
+    const s = io.sockets.sockets.get(sockId);
+    if (!s) continue;
+    if ((u.room || 'global') === room) {
+      out.push({ id: sockId, name: u.username || `User${sockId.slice(0,6)}` });
+    }
+  }
+  return out;
+}
+
+// Auto-mute helper: if too many messages in short time
+function registerSpam(socketId) {
+  const windowMs = 6000; // 6 seconds
+  const threshold = 7;   // >7 messages in window -> mute
+  const nowTs = now();
+  spamMap[socketId] = (spamMap[socketId] || []).filter(t => (nowTs - t) < windowMs);
+  spamMap[socketId].push(nowTs);
+  if (spamMap[socketId].length > threshold) {
+    return true;
+  }
+  return false;
+}
+
+// ---------------------------
+// Socket.IO connection logic
+// ---------------------------
+io.on('connection', (socket) => {
+  // Initialize user placeholder (username must be set by client)
+  users[socket.id] = { username: '', room: 'global', mutedUntil: 0, isAdmin: false };
+
+  // Auto-join 'global' room
   socket.join('global');
-  socket.data.room = 'global';
+  users[socket.id].room = 'global';
 
-  // send role info (client will hide admin UI by default)
+  // Inform client to ask for username (client must call 'set-username' afterwards)
+  socket.emit('request-username');
+
+  // Send role info (default false) so client hides admin UI
   socket.emit('role', { isAdmin: false });
 
-  // when client requests join (send their chosen display name)
-  socket.on('join', (name) => {
-    if (!name || typeof name !== 'string') name = users[socket.id].name;
-    users[socket.id].name = name;
-    // send last 50 global messages
-    socket.emit('history', { room: 'global', messages: globalHistory.slice(-GLOBAL_MAX_HISTORY) });
-    // update user list for global (only show names)
-    io.to('global').emit('users-update', getUsersInRoom('global'));
-    // announce
-    const sys = { id: 'system', name: 'System', text: `${users[socket.id].name} joined global`, time: now(), system: true };
-    pushGlobal(sys);
-    io.to('global').emit('system', sys);
-  });
-
-  // smart spam detection and profanity filter and mute handling
-  socket.on('send-message', ({ text }) => {
-    if (!text || typeof text !== 'string') return;
-    const user = users[socket.id];
-    if (!user) return;
-
-    // check mute
-    if (user.mutedUntil && user.mutedUntil > now()) {
-      socket.emit('muted', Math.ceil((user.mutedUntil - now())/1000));
-      return;
-    }
-
-    // profanity clean
-    const clean = filter.clean(text);
-
-    // spam detection: count messages in last 6 seconds
-    const timestamps = spamMap[socket.id] = (spamMap[socket.id] || []).filter(t => now() - t < 6000);
-    timestamps.push(now());
-    spamMap[socket.id] = timestamps;
-    // threshold: if > 7 messages in 6s -> temporary mute
-    if (timestamps.length > 7) {
-      user.mutedUntil = now() + 30 * 1000; // mute 30 sec
-      socket.emit('muted', 30);
-      // inform admin (if any)
-      notifyAdmin(`${user.name} auto-muted for spamming`);
-      return;
-    }
-
-    const messageObj = { id: socket.id, name: user.name, text: clean, time: now() };
-    const r = socket.data.room || 'global';
-    if (r === 'global') {
-      pushGlobal(messageObj);
-      io.to('global').emit('message', messageObj);
+  // ----- set username (every connection prompts this) -----
+  socket.on('set-username', (name) => {
+    // name may be blank -> generate random
+    if (!name || typeof name !== 'string' || !name.trim()) {
+      name = `User${Math.floor(100 + Math.random()*900)}`;
     } else {
-      // ensure room exists and user is in it
-      const room = rooms[r];
-      if (!room) { socket.emit('room-error', 'Room does not exist'); return; }
-      if (!room.users.includes(socket.id)) { socket.emit('room-error', 'You are not member of this room'); return; }
-      pushRoom(r, messageObj);
-      io.to(r).emit('message', messageObj);
+      name = name.trim();
     }
+    users[socket.id].username = name;
+
+    // Do not send past messages (live-only). But inform others as a system notice.
+    const sys = { id: 'system', name: 'System', text: `${name} joined`, time: now(), system: true };
+    io.to(users[socket.id].room || 'global').emit('system', sys);
+
+    // Update user lists for room and global
+    io.to('global').emit('users-update', getUsersInRoom('global'));
+    const curRoom = users[socket.id].room || 'global';
+    io.to(curRoom).emit('users-update', getUsersInRoom(curRoom));
   });
 
-  // create room: server returns 10-digit code; min 5 max 50 enforced
-  socket.on('create-room', ({ maxUsers }, callback) => {
-    maxUsers = parseInt(maxUsers) || 10;
-    if (maxUsers < 5) maxUsers = 5;
-    if (maxUsers > 50) maxUsers = 50;
+  // ----- send message (user) -----
+  socket.on('send-message', ({ text } = {}) => {
+    // basic validations
+    if (!text || typeof text !== 'string') return;
+    const u = users[socket.id];
+    if (!u) return;
+
+    // Check if muted
+    if (u.mutedUntil && u.mutedUntil > now()) {
+      // inform the user of remaining mute seconds
+      socket.emit('muted', Math.ceil((u.mutedUntil - now()) / 1000));
+      return;
+    }
+
+    // Spam detection: register and possibly auto-mute
+    const didSpam = registerSpam(socket.id);
+    if (didSpam) {
+      u.mutedUntil = now() + (30 * 1000); // 30 seconds
+      socket.emit('muted', 30);
+      notifyAdmins(`${u.username} auto-muted for spamming`);
+      return;
+    }
+
+    // Profanity filter (clean instead of block to be gentle)
+    const cleaned = filter.clean(text);
+
+    // Message payload
+    const payload = { id: socket.id, name: u.username, text: cleaned, time: now() };
+
+    // Determine room to broadcast to
+    const room = u.room || 'global';
+
+    // Emit to the room (live only)
+    io.to(room).emit('message', payload);
+  });
+
+  // ----- create room (min 5, max 50) -----
+  socket.on('create-room', ({ maxUsers } = {}, cb) => {
+    let maxN = parseInt(maxUsers) || 10;
+    if (maxN < 5) maxN = 5;
+    if (maxN > 50) maxN = 50;
+
     const code = generateRoomCode();
-    rooms[code] = { users: [], messages: [], maxUsers };
-    // join creator immediately
-    rooms[code].users.push(socket.id);
-    socket.leave(socket.data.room || 'global');
+    rooms[code] = { users: [], messages: [], maxUsers: maxN };
+
+    // Move creator into room
+    const prevRoom = users[socket.id].room || 'global';
+    // Remove from previous room users list (if managed)
+    if (rooms[prevRoom]) {
+      rooms[prevRoom].users = rooms[prevRoom].users.filter(id => id !== socket.id);
+    }
+    socket.leave(prevRoom);
     socket.join(code);
-    socket.data.room = code;
-    if (typeof callback === 'function') callback({ ok: true, code, maxUsers });
-    // send room history (empty)
-    socket.emit('history', { room: code, messages: rooms[code].messages.slice(-ROOM_MAX_HISTORY) });
-    // update global user lists
+    users[socket.id].room = code;
+    rooms[code].users.push(socket.id);
+
+    // Return result callback with room code & maxUsers
+    if (typeof cb === 'function') cb({ ok: true, code, maxUsers: maxN });
+
+    // Inform room
+    const sys = { id: 'system', name: 'System', text: `${users[socket.id].username} created and joined the room`, time: now(), system: true };
+    io.to(code).emit('system', sys);
+    io.to(code).emit('users-update', getUsersInRoom(code));
     io.to('global').emit('users-update', getUsersInRoom('global'));
   });
 
-  // join room
-  socket.on('join-room', ({ code }, callback) => {
+  // ----- join existing room by code -----
+  socket.on('join-room', ({ code } = {}, cb) => {
+    if (!code || !rooms[code]) {
+      if (typeof cb === 'function') cb({ ok: false, error: 'Room not found' });
+      return;
+    }
     const room = rooms[code];
-    if (!room) {
-      if (typeof callback === 'function') callback({ ok: false, error: 'Room not found' });
-      return;
-    }
     if (room.users.length >= room.maxUsers) {
-      if (typeof callback === 'function') callback({ ok: false, error: 'Room full' });
+      if (typeof cb === 'function') cb({ ok: false, error: 'Room full' });
       return;
     }
-    // add user
-    room.users.push(socket.id);
-    // leave previous room
-    socket.leave(socket.data.room || 'global');
+
+    // Move user into the room
+    const prev = users[socket.id].room || 'global';
+    if (rooms[prev]) rooms[prev].users = rooms[prev].users.filter(id => id !== socket.id);
+    socket.leave(prev);
+
     socket.join(code);
-    socket.data.room = code;
-    // send room history
-    if (typeof callback === 'function') callback({ ok: true, room: code, messages: room.messages.slice(-ROOM_MAX_HISTORY) });
-    // notify room members
-    const joinSys = { id: 'system', name: 'System', text: `${users[socket.id].name} joined the room`, time: now(), system: true };
-    pushRoom(code, joinSys);
-    io.to(code).emit('system', joinSys);
-    // update users for that room
+    users[socket.id].room = code;
+    room.users.push(socket.id);
+
+    // Notify room members
+    const sys = { id: 'system', name: 'System', text: `${users[socket.id].username} joined the room`, time: now(), system: true };
+    io.to(code).emit('system', sys);
     io.to(code).emit('users-update', getUsersInRoom(code));
+    io.to('global').emit('users-update', getUsersInRoom('global'));
+
+    if (typeof cb === 'function') cb({ ok: true, room: code });
   });
 
-  // leave room -> back to global
+  // ----- leave room -> back to global -----
   socket.on('leave-room', () => {
-    const old = socket.data.room;
-    if (old && old !== 'global') {
-      // remove from room
-      const room = rooms[old];
-      if (room) room.users = room.users.filter(id => id !== socket.id);
-      socket.leave(old);
+    const oldRoom = users[socket.id].room || 'global';
+    if (oldRoom && oldRoom !== 'global' && rooms[oldRoom]) {
+      // remove from room membership
+      rooms[oldRoom].users = rooms[oldRoom].users.filter(id => id !== socket.id);
+      socket.leave(oldRoom);
+
+      // join global
       socket.join('global');
-      socket.data.room = 'global';
-      socket.emit('history', { room: 'global', messages: globalHistory.slice(-GLOBAL_MAX_HISTORY) });
+      users[socket.id].room = 'global';
+
+      // notify
+      const sys = { id: 'system', name: 'System', text: `${users[socket.id].username} left the room`, time: now(), system: true };
+      io.to('global').emit('system', sys);
+      io.to(oldRoom).emit('users-update', getUsersInRoom(oldRoom));
       io.to('global').emit('users-update', getUsersInRoom('global'));
     }
   });
 
-  // report user
-  socket.on('report-user', ({ reportedId, message }) => {
-    if (!users[reportedId]) {
+  // ----- report user by username -----
+  socket.on('report-user', ({ reportedName, message } = {}) => {
+    if (!reportedName) {
+      socket.emit('report-result', { ok: false, error: 'No username provided' });
+      return;
+    }
+    // check exists
+    const found = findSocketByUsername(reportedName);
+    if (!found) {
       socket.emit('report-result', { ok: false, error: 'User not found' });
       return;
     }
-    const rec = { reportedId, byId: socket.id, time: now(), message: message || '' };
+    // push report
+    const rec = { reportedUsername: reportedName, bySocketId: socket.id, time: now(), note: message || '' };
     reports.push(rec);
+
     socket.emit('report-result', { ok: true });
-    // notify admin if online
-    notifyAdmin(`Report: ${users[reportedId].name} reported by ${users[socket.id].name}`);
-    // also emit admin update with full reports array
+    notifyAdmins(`Report submitted: ${reportedName} reported by ${users[socket.id].username || socket.id}`);
+    // also send updated reports array to any admin sockets
     io.sockets.sockets.forEach(s => {
       if (users[s.id] && users[s.id].isAdmin) {
         s.emit('reports-update', reports);
@@ -189,118 +283,131 @@ io.on('connection', socket => {
     });
   });
 
-  // admin login
-  socket.on('admin-login', ({ pass }, cb) => {
+  // ----- admin login -----
+  socket.on('admin-login', ({ pass } = {}, cb) => {
     if (pass === ADMIN_PASS) {
       users[socket.id].isAdmin = true;
       socket.emit('role', { isAdmin: true });
-      // send reports and basic stats
+      // send current reports and summary
       socket.emit('reports-update', reports);
-      socket.emit('admin-ready', { globalHistory: globalHistory.slice(-GLOBAL_MAX_HISTORY), rooms });
+      socket.emit('admin-ready', { rooms: Object.keys(rooms), userCount: Object.keys(users).length });
       if (typeof cb === 'function') cb({ ok: true });
+      notifyAdmins(`${users[socket.id].username || socket.id} logged in as admin`);
     } else {
       if (typeof cb === 'function') cb({ ok: false });
     }
   });
 
-  // admin actions: kick, mute, broadcast, clear
-  socket.on('admin-action', ({ action, targetId, text }, cb) => {
-    if (!users[socket.id] || !users[socket.id].isAdmin) {
+  // ----- admin actions by username -----
+  // payload: { action: 'kick'|'mute'|'unmute'|'broadcast'|'clear-global'|'delete-room', targetName, seconds, text }
+  socket.on('admin-action', (payload = {}, cb) => {
+    const actor = users[socket.id];
+    if (!actor || !actor.isAdmin) {
       if (typeof cb === 'function') cb({ ok: false, error: 'Not admin' });
       return;
     }
+
+    const action = payload.action;
+
     if (action === 'kick') {
-      if (users[targetId]) {
-        io.to(targetId).emit('kicked', 'Kicked by admin');
-        try { io.sockets.sockets.get(targetId).disconnect(true); } catch (e) {}
-        // remove from rooms
-        for (const code in rooms) rooms[code].users = rooms[code].users.filter(id => id !== targetId);
-        delete users[targetId];
-        io.emit('users-update', getUsersInRoom(socket.data.room || 'global'));
-        if (typeof cb === 'function') cb({ ok: true });
-      } else cb({ ok: false, error: 'User not found' });
-    } else if (action === 'mute') {
-      const dur = parseInt(text) || 30; // seconds
-      if (users[targetId]) {
-        users[targetId].mutedUntil = now() + dur*1000;
-        io.to(targetId).emit('muted', dur);
-        if (typeof cb === 'function') cb({ ok: true });
-      } else cb({ ok: false, error: 'User not found' });
-    } else if (action === 'broadcast') {
-      const payload = { id: 'admin', name: 'Admin', text: text || '', time: now(), system: true };
-      pushGlobal(payload);
-      io.emit('system', payload);
-      if (typeof cb === 'function') cb({ ok: true });
-    } else if (action === 'clear-global') {
-      globalHistory = [];
-      io.emit('clear-history', { room: 'global' });
-      if (typeof cb === 'function') cb({ ok: true });
-    } else if (action === 'delete-room') {
-      if (rooms[targetId]) {
-        // kick users from room back to global
-        rooms[targetId].users.forEach(id => {
-          try {
-            const s = io.sockets.sockets.get(id);
-            if (s) {
-              s.leave(targetId);
-              s.join('global');
-              s.data.room = 'global';
-              s.emit('history', { room: 'global', messages: globalHistory.slice(-GLOBAL_MAX_HISTORY) });
-            }
-          } catch(e){}
-        });
-        delete rooms[targetId];
-        if (typeof cb === 'function') cb({ ok: true });
-      } else cb({ ok: false, error: 'Room not found' });
-    } else {
-      if (typeof cb === 'function') cb({ ok: false, error: 'Unknown action' });
-    }
-  });
-
-  // disconnect cleanup
-  socket.on('disconnect', () => {
-    // remove from global & rooms
-    const u = users[socket.id];
-    if (u) {
-      // announce leave
-      const leaveSys = { id: 'system', name: 'System', text: `${u.name} left`, time: now(), system: true };
-      pushGlobal(leaveSys);
-      io.emit('system', leaveSys);
-      // remove from rooms
-      for (const code in rooms) rooms[code].users = rooms[code].users.filter(id => id !== socket.id);
-      delete users[socket.id];
-      // update lists
+      const targetName = payload.targetName;
+      const found = findSocketByUsername(targetName);
+      if (!found) return cb?.({ ok: false, error: 'User not found' });
+      const targetId = found.id;
+      io.to(targetId).emit('kicked', 'Kicked by admin');
+      // attempt disconnect
+      try { io.sockets.sockets.get(targetId)?.disconnect(true); } catch (e) {}
+      // cleanup
+      for (const code in rooms) {
+        if (rooms[code].users) rooms[code].users = rooms[code].users.filter(id => id !== targetId);
+      }
+      delete users[targetId];
+      io.emit('system', { id: 'system', name: 'System', text: `${targetName} was kicked by admin`, time: now(), system: true });
       io.emit('users-update', getUsersInRoom('global'));
+      return cb?.({ ok: true });
     }
-  });
-});
 
-// utility to get user names in a room
-function getUsersInRoom(roomCode) {
-  const list = [];
-  if (roomCode === 'global') {
-    for (const id in users) {
-      // include only users who are currently in global room
-      const s = io.sockets.sockets.get(id);
-      if (s && (s.data.room === 'global')) list.push({ id, name: users[id].name });
+    if (action === 'mute') {
+      const targetName = payload.targetName;
+      const seconds = parseInt(payload.seconds) || 30;
+      const found = findSocketByUsername(targetName);
+      if (!found) return cb?.({ ok: false, error: 'User not found' });
+      users[found.id].mutedUntil = now() + seconds * 1000;
+      io.to(found.id).emit('muted', seconds);
+      io.emit('system', { id: 'system', name: 'System', text: `${targetName} was muted by admin (${seconds}s)`, time: now(), system: true });
+      return cb?.({ ok: true });
     }
-  } else {
-    const room = rooms[roomCode];
-    if (!room) return [];
-    room.users.forEach(id => {
-      if (users[id]) list.push({ id, name: users[id].name });
-    });
-  }
-  return list;
-}
 
-function notifyAdmin(text) {
-  // send string message to all sockets who are admin
-  io.sockets.sockets.forEach(s => {
-    if (users[s.id] && users[s.id].isAdmin) s.emit('admin-notify', text);
+    if (action === 'unmute') {
+      const targetName = payload.targetName;
+      const found = findSocketByUsername(targetName);
+      if (!found) return cb?.({ ok: false, error: 'User not found' });
+      users[found.id].mutedUntil = 0;
+      io.to(found.id).emit('unmuted');
+      io.emit('system', { id: 'system', name: 'System', text: `${targetName} was unmuted by admin`, time: now(), system: true });
+      return cb?.({ ok: true });
+    }
+
+    if (action === 'broadcast') {
+      const text = payload.text || '';
+      // send a system-like admin payload with a special flag
+      const adminPayload = { id: 'admin', name: 'Admin', text, time: now(), system: true, adminBroadcast: true };
+      io.emit('system', adminPayload); // clients will render admin broadcast specially
+      return cb?.({ ok: true });
+    }
+
+    if (action === 'clear-global') {
+      // just emit a clear instruction to all clients for the global room
+      io.emit('clear-history', { room: 'global' });
+      return cb?.({ ok: true });
+    }
+
+    if (action === 'delete-room') {
+      const code = payload.targetName; // in this action we expect room code in targetName
+      if (!rooms[code]) return cb?.({ ok: false, error: 'Room not found' });
+      // move all users in that room back to global
+      rooms[code].users.forEach(id => {
+        const s = io.sockets.sockets.get(id);
+        if (s) {
+          s.leave(code);
+          s.join('global');
+          users[id].room = 'global';
+          s.emit('history', { room: 'global', messages: [] }); // no history, but keep API
+        }
+      });
+      delete rooms[code];
+      io.emit('system', { id: 'system', name: 'System', text: `Room ${code} was deleted by admin`, time: now(), system: true });
+      io.emit('users-update', getUsersInRoom('global'));
+      return cb?.({ ok: true });
+    }
+
+    // unknown action
+    return cb?.({ ok: false, error: 'Unknown action' });
   });
-}
 
+  // ----- disconnect cleanup -----
+  socket.on('disconnect', (reason) => {
+    const u = users[socket.id];
+    if (u && u.username) {
+      // announce leave as system message in the user's room and global
+      const sys = { id: 'system', name: 'System', text: `${u.username} left`, time: now(), system: true };
+      io.to(u.room || 'global').emit('system', sys);
+    }
+    // remove from rooms membership arrays
+    for (const code in rooms) {
+      if (rooms[code].users) rooms[code].users = rooms[code].users.filter(id => id !== socket.id);
+    }
+    // delete user record
+    delete users[socket.id];
+    // update global user list
+    io.emit('users-update', getUsersInRoom('global'));
+  });
+
+}); // end io.on('connection')
+
+// ---------------------------
+// Start server
+// ---------------------------
 server.listen(PORT, () => {
-  console.log(`Server started on port ${PORT}`);
+  console.log(`✅ Server running on port ${PORT}`);
 });

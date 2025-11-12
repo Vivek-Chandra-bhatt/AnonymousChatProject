@@ -1,11 +1,14 @@
 {
   "name": "anonymous-chat",
   "version": "1.0.0",
-  "description": "Anonymous Chat with rooms, reports, spam blocking and admin controls",
+  "description": "Anonymous Chat - rooms, admin controls, reporting, spam/profanity protection",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "nodemon server.js"
   },
+  "author": "Vivek Chandra",
+  "license": "MIT",
   "dependencies": {
     "bad-words": "^3.0.4",
     "express": "^4.18.2",

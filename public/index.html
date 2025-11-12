@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>Anonymous Chat</title>
@@ -8,27 +8,38 @@
 </head>
 <body>
   <div class="container">
+    <!-- Header -->
     <header>
       <div class="title">Anonymous Chat</div>
       <div class="sub">No signup • Anonymous names • Admin controls</div>
     </header>
 
+    <!-- Main layout -->
     <main>
+      <!-- Left: chat area -->
       <section class="left">
+        <!-- Admin broadcast area (separate) -->
+        <div id="adminBroadcasts" class="chat"></div>
+
+        <!-- Main chat window -->
         <div id="chat" class="chat"></div>
 
+        <!-- Message form -->
         <form id="msgForm" class="msgForm">
           <input id="msgInput" autocomplete="off" placeholder="Type a message and press Enter" maxlength="500" />
           <button type="submit">Send</button>
         </form>
       </section>
 
+      <!-- Right: panels -->
       <aside class="right">
+        <!-- Online / room users -->
         <div class="panel">
           <div class="panel-title">Online (room)</div>
           <ul id="usersList" class="usersList"></ul>
         </div>
 
+        <!-- Actions / admin -->
         <div class="panel">
           <div class="panel-title">Actions</div>
           <div style="padding:8px">
@@ -36,21 +47,33 @@
             <button id="joinRoomBtn" class="small">Join Room</button>
             <button id="leaveRoomBtn" class="small">Leave Room</button>
             <div style="height:8px"></div>
+
             <button id="adminToggleBtn" class="small">Admin Login</button>
+
+            <!-- Admin controls (hidden by default) -->
             <div id="adminPanel" style="display:none; margin-top:10px;">
               <input id="adminPass" placeholder="Admin password" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
               <button id="adminLoginBtn" class="small">Login</button>
               <div style="height:8px"></div>
+
               <button id="viewReportsBtn" class="small">View Reports</button>
               <div style="height:8px"></div>
-              <input id="kickIdInput" placeholder="User ID to kick" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
-              <button id="kickBtn" class="small">Kick</button>
+
+              <!-- Admin operations use username (not socket id) -->
+              <input id="targetUsername" placeholder="Target username (for kick/mute)" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
+              <button id="kickBtn" class="small">Kick by username</button>
               <div style="height:8px"></div>
-              <input id="muteSeconds" placeholder="Mute seconds (eg.30)" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
-              <button id="muteBtn" class="small">Mute</button>
+
+              <input id="muteSeconds" placeholder="Mute seconds (eg: 30)" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
+              <button id="muteBtn" class="small">Mute by username</button>
               <div style="height:8px"></div>
+
+              <button id="unmuteBtn" class="small">Unmute by username</button>
+              <div style="height:8px"></div>
+
               <button id="broadcastBtn" class="small">Broadcast</button>
               <div style="height:8px"></div>
+
               <button id="clearGlobalBtn" class="small">Clear Global</button>
             </div>
           </div>
@@ -58,16 +81,18 @@
       </aside>
     </main>
 
+    <!-- Footer -->
     <footer>
-      <small>For privacy, do not share PII in chat.</small>
+      <small>For privacy, do not share personal information in chat.</small>
     </footer>
   </div>
 
-  <div id="reportsModal" style="display:none;">
-    <!-- minimal modal for admin reports (populated by JS) -->
-  </div>
+  <!-- Reports modal placeholder -->
+  <div id="reportsModal" style="display:none;"></div>
 
+  <!-- Socket.io client -->
   <script src="/socket.io/socket.io.js"></script>
+  <!-- Main client logic -->
   <script src="script.js"></script>
 </body>
 </html>
