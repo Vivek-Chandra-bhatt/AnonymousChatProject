@@ -2,97 +2,93 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Anonymous Chat</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#111022" />
+  <meta name="description" content="A little space for easy, anonymous conversations." />
+  <title>Hush — a little space to talk</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="container">
-    <!-- Header -->
-    <header>
-      <div class="title">Anonymous Chat</div>
-      <div class="sub">No signup • Anonymous names • Admin controls</div>
+  <div class="background-wash wash-a" aria-hidden="true"></div>
+  <div class="background-wash wash-b" aria-hidden="true"></div>
+
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Hush home"><span class="brand-mark" aria-hidden="true">h</span><span>hush</span></a>
+      <div class="topbar-actions">
+        <span class="connection-state" id="connectionState"><i></i> Connecting</span>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light theme" title="Switch theme"><span id="themeIcon" aria-hidden="true">☼</span></button>
+      </div>
     </header>
 
-    <!-- Main layout -->
-    <main>
-      <!-- Left: chat area -->
-      <section class="left">
-        <!-- Admin broadcast area (separate) -->
-        <div id="adminBroadcasts" class="chat"></div>
+    <section class="landing" id="landingScreen">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-star">✦</span> A LITTLE SPACE ON THE INTERNET</div>
+        <h1>Say what’s<br />on your <span>mind.</span></h1>
+        <p class="hero-description">Drop in, meet someone new, and have a real conversation. No account, no profile — just you in the moment.</p>
+        <button class="start-button" id="startChatBtn" type="button"><span>Start chatting</span><span class="button-arrow" aria-hidden="true">→</span></button>
+        <div class="landing-note"><span class="pulse-dot"></span> Anonymous by default <span class="note-divider">·</span> Leave whenever you like</div>
+      </div>
 
-        <!-- Main chat window -->
-        <div id="chat" class="chat"></div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="art-glow"></div>
+        <img class="hero-art-image" src="hush-illustration.svg" alt="" />
+        <div class="art-caption"><span class="caption-line"></span> little moments, real connection</div>
+      </div>
 
-        <!-- Message form -->
-        <form id="msgForm" class="msgForm">
-          <input id="msgInput" autocomplete="off" placeholder="Type a message and press Enter" maxlength="500" />
-          <button type="submit">Send</button>
-        </form>
+      <div class="feature-row">
+        <article class="feature-card"><span class="feature-icon icon-no-account">↗</span><div><h2>Drop right in</h2><p>No signup or profile to fill out.</p></div></article>
+        <article class="feature-card"><span class="feature-icon icon-ephemeral">◌</span><div><h2>Here, then gone</h2><p>Your conversations aren’t saved.</p></div></article>
+        <article class="feature-card"><span class="feature-icon icon-private">✳</span><div><h2>Your own little room</h2><p>Make a private space with a code.</p></div></article>
+      </div>
+      <div class="landing-footer"><span>Keep it kind. Keep your personal details private.</span><span class="footer-spark">made for the moment <b>✦</b></span></div>
+    </section>
+
+    <section class="chat-view" id="chatView" hidden>
+      <section class="chat-card">
+        <div class="conversation-header">
+          <div class="room-details"><span class="room-icon" aria-hidden="true">✦</span><div><div class="eyebrow">YOU ARE CHATTING IN</div><h2 id="roomName">The lounge</h2></div></div>
+          <div class="room-actions"><span class="online-count"><i></i><span id="onlineCount">0 people here</span></span><button class="quiet-button" id="roomBtn" type="button">Private room</button></div>
+        </div>
+        <div class="notice-strip" id="noticeStrip" hidden role="status"><span id="noticeText"></span><button id="dismissNoticeBtn" type="button" aria-label="Dismiss notice">×</button></div>
+        <section class="messages" id="chat" aria-live="polite" aria-label="Chat messages">
+          <div class="welcome-message" id="welcomeMessage"><div class="welcome-orb">✦</div><h3>Say hello, without the pressure.</h3><p>Start with a thought, a question, or one of today’s conversation sparks.</p><div class="spark-list" id="sparkList"></div></div>
+        </section>
+        <div class="typing-line" id="typingLine" aria-live="polite"></div>
+        <form class="composer" id="msgForm"><div class="composer-input-wrap"><textarea id="msgInput" rows="1" maxlength="500" autocomplete="off" placeholder="Share what’s on your mind…" aria-label="Message"></textarea><span class="character-count" id="characterCount">0 / 500</span></div><button class="send-button" id="sendBtn" type="submit" aria-label="Send message"><span>Send</span><span aria-hidden="true">↑</span></button></form>
+        <div class="composer-footer"><div class="quick-reactions" aria-label="Quick reactions"><button type="button" data-emoji="👋" aria-label="Wave">👋</button><button type="button" data-emoji="✨" aria-label="Sparkles">✨</button><button type="button" data-emoji="💛" aria-label="Yellow heart">💛</button><button type="button" data-emoji="😂" aria-label="Laugh">😂</button></div><span>Enter to send · Shift + Enter for a new line</span></div>
       </section>
+      <footer class="chat-footer"><span>Be yourself, stay thoughtful.</span><button id="backHomeBtn" type="button">Back to welcome</button></footer>
+    </section>
+  </main>
 
-      <!-- Right: panels -->
-      <aside class="right">
-        <!-- Online / room users -->
-        <div class="panel">
-          <div class="panel-title">Online (room)</div>
-          <ul id="usersList" class="usersList"></ul>
-        </div>
+  <dialog class="modal" id="identityModal" aria-labelledby="identityTitle">
+    <form class="modal-card" id="identityForm" method="dialog">
+      <div class="modal-mark" aria-hidden="true">h</div><p class="modal-kicker">WELCOME TO HUSH</p>
+      <h2 id="identityTitle">A little space to be yourself.</h2>
+      <p class="modal-copy">Pick a nickname for this chat. It won’t be connected to an account.</p>
+      <label for="nameInput">Your nickname <span>(optional)</span></label>
+      <div class="name-field"><input id="nameInput" maxlength="24" autocomplete="off" placeholder="e.g. stargazer" /><button id="randomNameBtn" type="button" title="Choose a playful nickname">↻</button></div>
+      <p class="name-help">Leave it empty and we’ll choose one for you.</p>
+      <button class="primary-button" type="submit">Enter the lounge <span aria-hidden="true">→</span></button>
+      <p class="fine-print">For your privacy, don’t share passwords, addresses, or phone numbers.</p>
+    </form>
+  </dialog>
 
-        <!-- Actions / admin -->
-        <div class="panel">
-          <div class="panel-title">Actions</div>
-          <div style="padding:8px">
-            <button id="createRoomBtn" class="small">Create Room</button>
-            <button id="joinRoomBtn" class="small">Join Room</button>
-            <button id="leaveRoomBtn" class="small">Leave Room</button>
-            <div style="height:8px"></div>
+  <dialog class="modal" id="roomModal" aria-labelledby="roomTitle">
+    <div class="modal-card room-card">
+      <button class="modal-close" data-close-modal="roomModal" type="button" aria-label="Close">×</button>
+      <p class="modal-kicker">YOUR SPACE</p><h2 id="roomTitle">Chat with your circle</h2>
+      <p class="modal-copy">Create a temporary private room or join one with its five-digit code.</p>
+      <div class="room-tabs" role="tablist"><button class="active" id="createTab" type="button" role="tab" aria-selected="true">Create</button><button id="joinTab" type="button" role="tab" aria-selected="false">Join</button></div>
+      <div id="createRoomPanel"><label for="roomSize">How many people?</label><select id="roomSize"><option value="6">Up to 6 people</option><option value="10" selected>Up to 10 people</option><option value="20">Up to 20 people</option></select><button id="createRoomBtn" class="primary-button" type="button">Create a private room</button></div>
+      <div id="joinRoomPanel" hidden><label for="roomCodeInput">Five-digit room code</label><input class="full-input" id="roomCodeInput" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="one-time-code" placeholder="e.g. 48291" /><button id="joinRoomBtn" class="primary-button" type="button">Join room</button></div>
+      <div class="room-created" id="roomCreated" hidden><p>Your private room is ready. Share this code only with people you want to invite.</p><div class="code-box"><strong id="createdRoomCode"></strong><button id="copyRoomCodeBtn" type="button">Copy</button></div></div>
+      <button id="leaveRoomBtn" class="text-button" type="button" hidden>Return to the lounge</button>
+    </div>
+  </dialog>
 
-            <button id="adminToggleBtn" class="small">Admin Login</button>
-
-            <!-- Admin controls (hidden by default) -->
-            <div id="adminPanel" style="display:none; margin-top:10px;">
-              <input id="adminPass" placeholder="Admin password" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
-              <button id="adminLoginBtn" class="small">Login</button>
-              <div style="height:8px"></div>
-
-              <button id="viewReportsBtn" class="small">View Reports</button>
-              <div style="height:8px"></div>
-
-              <!-- Admin operations use username (not socket id) -->
-              <input id="targetUsername" placeholder="Target username (for kick/mute)" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
-              <button id="kickBtn" class="small">Kick by username</button>
-              <div style="height:8px"></div>
-
-              <input id="muteSeconds" placeholder="Mute seconds (eg: 30)" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px;" />
-              <button id="muteBtn" class="small">Mute by username</button>
-              <div style="height:8px"></div>
-
-              <button id="unmuteBtn" class="small">Unmute by username</button>
-              <div style="height:8px"></div>
-
-              <button id="broadcastBtn" class="small">Broadcast</button>
-              <div style="height:8px"></div>
-
-              <button id="clearGlobalBtn" class="small">Clear Global</button>
-            </div>
-          </div>
-        </div>
-      </aside>
-    </main>
-
-    <!-- Footer -->
-    <footer>
-      <small>For privacy, do not share personal information in chat.</small>
-    </footer>
-  </div>
-
-  <!-- Reports modal placeholder -->
-  <div id="reportsModal" style="display:none;"></div>
-
-  <!-- Socket.io client -->
   <script src="/socket.io/socket.io.js"></script>
-  <!-- Main client logic -->
   <script src="script.js"></script>
 </body>
 </html>

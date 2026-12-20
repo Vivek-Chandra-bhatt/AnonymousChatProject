@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 500" fill="none">
+  <defs>
+    <radialGradient id="halo" cx="0" cy="0" r="1" gradientTransform="matrix(0 210 -210 0 260 250)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#AF98FF" stop-opacity=".22"/><stop offset="1" stop-color="#AF98FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="moon" x1="151" x2="346" y1="151" y2="337" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE0BD"/><stop offset=".47" stop-color="#D4B8F4"/><stop offset="1" stop-color="#8470D8"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="101" x2="422" y1="252" y2="305" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F8CFA7" stop-opacity=".3"/><stop offset=".48" stop-color="#FFE8D0"/><stop offset="1" stop-color="#BEA7F0" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="361" x2="470" y1="107" y2="169" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF9F2"/><stop offset="1" stop-color="#E2D8FF"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="10"/><feOffset dy="9"/><feComponentTransfer><feFuncA slope=".19" type="linear"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="planetClip"><circle cx="258" cy="246" r="91"/></clipPath>
+  </defs>
+  <circle cx="260" cy="250" r="224" fill="url(#halo)"/>
+  <ellipse cx="260" cy="250" rx="207" ry="92" stroke="#B8A6FF" stroke-opacity=".24" transform="rotate(-23 260 250)"/>
+  <ellipse cx="260" cy="250" rx="158" ry="208" stroke="#FFD4AC" stroke-opacity=".16" transform="rotate(37 260 250)"/>
+  <path d="M81 170c0-2.2 1.8-4 4-4s4 1.8 4 4-1.8 4-4 4-4-1.8-4-4Zm355 146c0-2.2 1.8-4 4-4s4 1.8 4 4-1.8 4-4 4-4-1.8-4-4Z" fill="#F8CFA7"/>
+  <path d="m121 100 4.5 10.5L136 115l-10.5 4.5L121 130l-4.5-10.5L106 115l10.5-4.5L121 100Zm304 253 3.2 7.8L436 364l-7.8 3.2L425 375l-3.2-7.8L414 364l7.8-3.2L425 353Z" fill="#FFD19F"/>
+  <path d="m108 343 2.7 6.3 6.3 2.7-6.3 2.7-2.7 6.3-2.7-6.3L99 352l6.3-2.7 2.7-6.3Z" fill="#BBAAFF"/>
+
+  <ellipse cx="258" cy="274" rx="157" ry="43" stroke="url(#ring)" stroke-width="13" transform="rotate(-17 258 274)"/>
+  <circle cx="258" cy="246" r="91" fill="url(#moon)" filter="url(#shadow)"/>
+  <g clip-path="url(#planetClip)">
+    <circle cx="220" cy="208" r="30" fill="#FFF0DB" fill-opacity=".13"/>
+    <path d="M177 270c29-22 51-19 73-1 19 16 39 17 80-9v82H177v-72Z" fill="#7D6CCB" fill-opacity=".12"/>
+    <path d="M192 304c23-15 43-18 63-4 19 13 39 13 68-4v50H192v-42Z" fill="#F6D3B3" fill-opacity=".2"/>
+    <ellipse cx="223" cy="181" fill="#FFF" fill-opacity=".35" rx="20" ry="7" transform="rotate(-34 223 181)"/>
+  </g>
+  <path d="M105 290c45 35 105 50 172 43 45-5 91-23 132-52" stroke="url(#ring)" stroke-linecap="round" stroke-width="8"/>
+
+  <g filter="url(#shadow)">
+    <rect x="354" y="104" width="127" height="70" rx="20" fill="url(#bubble)"/>
+    <path d="m374 174-3 12 16-12" fill="#E3D9FF"/>
+    <circle cx="379" cy="137" r="13" fill="#F2C79F"/>
+    <path d="M402 130h54M402 140h42M402 150h30" stroke="#8978C6" stroke-linecap="round" stroke-width="5" stroke-opacity=".68"/>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="36" y="322" width="150" height="70" rx="20" fill="#FFF9F2"/>
+    <path d="m166 391 4 12-17-11" fill="#FFF9F2"/>
+    <circle cx="64" cy="355" r="13" fill="#C9B8FF"/>
+    <path d="M87 346h78M87 356h57" stroke="#9080CC" stroke-linecap="round" stroke-width="5" stroke-opacity=".62"/>
+    <path d="M149 371c-5-5-13 2 0 11 13-9 5-16 0-11Z" fill="#E99CAC"/>
+  </g>
+</svg>
